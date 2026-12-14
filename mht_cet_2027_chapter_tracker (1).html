@@ -1,0 +1,2379 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MHT CET 2027 PCM 12-Week Chapter Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    /* Base typography & dark surface tokens */
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #090d16;
+      color: #f1f5f9;
+      overflow-x: hidden;
+    }
+
+    /* Cyan-accented tracker grid borders inspired by hand-drawn layout */
+    .tracker-table {
+      border-collapse: collapse;
+      width: 100%;
+    }
+    .tracker-table th,
+    .tracker-table td {
+      border: 1px solid rgba(34, 211, 238, 0.28);
+      vertical-align: top;
+    }
+
+    /* Subtle drag-and-drop visual feedback */
+    .chapter-chip {
+      cursor: grab;
+      touch-action: pan-y;
+      max-width: 100%;
+      overflow: hidden;
+      word-break: normal;
+      overflow-wrap: break-word;
+      hyphens: none;
+      transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+    }
+    .chapter-chip:active {
+      cursor: grabbing;
+      transform: scale(1.02);
+    }
+    .chapter-chip.dragging {
+      opacity: 0.45;
+    }
+    .drop-zone.drag-over {
+      background-color: rgba(34, 211, 238, 0.14) !important;
+      box-shadow: inset 0 0 0 2px rgba(34, 211, 238, 0.8);
+    }
+
+    /* Floating touch drag clone for mobile phones */
+    #touchDragGhost {
+      position: fixed;
+      z-index: 90;
+      pointer-events: none;
+      transform: translate(-50%, -50%) scale(1.04);
+      opacity: 0.92;
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.55);
+      max-width: 240px;
+    }
+
+    /* Compact mode spacing adjustment */
+    body.compact-mode .tracker-table th,
+    body.compact-mode .tracker-table td {
+      padding: 0.35rem 0.45rem !important;
+    }
+    body.compact-mode .chapter-chip {
+      padding: 0.3rem 0.45rem !important;
+      font-size: 0.7rem !important;
+    }
+
+    /* Mobile header collapse helper (< 640px) while keeping desktop untouched */
+    @media (max-width: 639px) {
+      body.mobile-header-collapsed #mobileCollapsibleControls {
+        display: none;
+      }
+    }
+
+    /* Custom sleek scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0d1320;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e293b;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334155;
+    }
+
+    /* Toast animation */
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .toast-enter {
+      animation: fadeSlideUp 0.22s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#090d16] text-slate-100">
+  <!-- Top Header & Student Profile Bar -->
+  <header class="sticky top-0 z-30 bg-[#0c1220]/95 backdrop-blur-md border-b border-cyan-500/20 px-3 sm:px-4 py-2 sm:py-3">
+    <div class="max-w-[1600px] mx-auto flex flex-col gap-2 sm:gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+        <!-- Title & Badge -->
+        <div class="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+          <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center text-slate-950 font-extrabold text-xs sm:text-sm shadow-lg shadow-cyan-500/20 shrink-0">
+            PCM
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+              <h1 class="text-sm sm:text-lg font-bold tracking-tight text-white truncate">
+                MHT CET 2027 Chapter Tracker
+              </h1>
+              <span class="hidden sm:inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+                12 Weeks • Dec 14, 2026
+              </span>
+              <span id="mobileOverallMini" class="sm:hidden text-[11px] font-bold px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+                0/77
+              </span>
+            </div>
+            <p class="hidden md:block text-xs text-slate-400">
+              Drag &amp; drop chapters across dates, weeks, subjects, or the Syllabus Bank. Click status dots to update progress.
+            </p>
+          </div>
+        </div>
+
+        <!-- Mobile Header Expand/Collapse Toggle -->
+        <button
+          id="mobileHeaderToggleBtn"
+          type="button"
+          class="sm:hidden px-2.5 py-1 rounded-xl text-[11px] font-semibold bg-slate-800/90 text-cyan-300 border border-cyan-500/30 transition"
+        >
+          Show Bar
+        </button>
+
+        <!-- Action Toolbar -->
+        <div id="mobileCollapsibleToolbar" class="w-full sm:w-auto flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <button
+            id="dropChaptersBtn"
+            type="button"
+            class="px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold bg-cyan-500 hover:bg-cyan-400 text-slate-950 shadow-md shadow-cyan-500/20 transition flex items-center gap-1"
+            title="Drop unscheduled chapters across Mon–Sat slots of the 12 weeks"
+          >
+            <span>⬇️</span>
+            <span>Drop Chapters</span>
+          </button>
+
+          <button
+            id="clearScheduleBtn"
+            type="button"
+            class="px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
+            title="Move all scheduled chapters back to the Syllabus Bank"
+          >
+            Return to Bank
+          </button>
+
+          <button
+            id="compactToggleBtn"
+            type="button"
+            class="hidden sm:inline-flex px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
+          >
+            Compact View
+          </button>
+        </div>
+      </div>
+
+      <!-- Collapsible Profile Inputs & Live Progress Bars -->
+      <div id="mobileCollapsibleControls" class="grid grid-cols-1 lg:grid-cols-12 gap-2.5 sm:gap-3 items-center pt-0.5 sm:pt-1">
+        <!-- Profile Fields -->
+        <div class="lg:col-span-5 flex flex-wrap items-center gap-2">
+          <div class="flex items-center gap-1.5 bg-[#121928] border border-slate-800 rounded-xl px-2.5 py-1.5 flex-1 min-w-[130px]">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Name</span>
+            <input
+              id="studentNameInput"
+              type="text"
+              placeholder="Aspirant Name"
+              class="bg-transparent text-xs text-slate-100 w-full focus:outline-none"
+            />
+          </div>
+
+          <div class="flex items-center gap-1.5 bg-[#121928] border border-slate-800 rounded-xl px-2.5 py-1.5 w-28">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Target</span>
+            <input
+              id="targetScoreInput"
+              type="text"
+              placeholder="185+"
+              class="bg-transparent text-xs text-cyan-300 font-semibold w-full focus:outline-none"
+            />
+          </div>
+
+          <div class="flex items-center gap-1.5 bg-[#121928] border border-slate-800 rounded-xl px-2.5 py-1.5">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Exam</span>
+            <input
+              id="examDateInput"
+              type="date"
+              class="bg-transparent text-xs text-slate-200 focus:outline-none"
+            />
+            <span
+              id="daysLeftBadge"
+              class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
+            >
+              --d
+            </span>
+          </div>
+
+          <!-- Account / Cloud Sync Pill -->
+          <button
+            id="openAccountModalBtn"
+            type="button"
+            class="flex items-center gap-1.5 bg-[#121928] hover:bg-slate-800 border border-cyan-500/30 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-cyan-200 transition"
+            title="Sign in or switch account to save progress online"
+          >
+            <span id="accountSyncDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span id="accountStatusLabel">Account</span>
+          </button>
+        </div>
+
+        <!-- Overall & Subject Completion Bars -->
+        <div class="lg:col-span-7 grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div class="bg-[#121928] border border-slate-800 rounded-xl px-3 py-1.5">
+            <div class="flex justify-between text-[11px] mb-1">
+              <span class="text-slate-400 font-medium">Overall</span>
+              <span id="overallProgressText" class="font-bold text-white">0/77</span>
+            </div>
+            <div class="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
+              <div id="overallProgressBar" class="h-full bg-cyan-400 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="bg-[#121928] border border-slate-800 rounded-xl px-3 py-1.5">
+            <div class="flex justify-between text-[11px] mb-1">
+              <span class="text-sky-300 font-semibold">Physics (P)</span>
+              <span id="physicsProgressText" class="font-bold text-slate-200">0/26</span>
+            </div>
+            <div class="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
+              <div id="physicsProgressBar" class="h-full bg-sky-400 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="bg-[#121928] border border-slate-800 rounded-xl px-3 py-1.5">
+            <div class="flex justify-between text-[11px] mb-1">
+              <span class="text-emerald-300 font-semibold">Chem (C)</span>
+              <span id="chemistryProgressText" class="font-bold text-slate-200">0/26</span>
+            </div>
+            <div class="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
+              <div id="chemistryProgressBar" class="h-full bg-emerald-400 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="bg-[#121928] border border-slate-800 rounded-xl px-3 py-1.5">
+            <div class="flex justify-between text-[11px] mb-1">
+              <span class="text-amber-300 font-semibold">Maths (M)</span>
+              <span id="mathsProgressText" class="font-bold text-slate-200">0/25</span>
+            </div>
+            <div class="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
+              <div id="mathsProgressBar" class="h-full bg-amber-400 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content: 12-Week Grid + Syllabus Bank -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 py-4 grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+    <!-- Left / Primary Area: 12-Week Grid -->
+    <section class="xl:col-span-9 flex flex-col gap-3 min-w-0">
+      <!-- Week Filter Pills & Legend -->
+      <div class="flex flex-wrap items-center justify-between gap-2 bg-[#0e1524] border border-slate-800/90 rounded-2xl px-3 py-2">
+        <div id="weekFilterBar" class="flex items-center gap-1 overflow-x-auto pb-0.5 sm:pb-0 max-w-full"></div>
+
+        <!-- Mobile Subject Column Focus Switcher (P+C+M together vs single subject without horizontal scroll) -->
+        <div class="sm:hidden flex items-center gap-1 bg-[#090e18] p-0.5 rounded-xl border border-slate-800 text-[10px] font-bold w-full justify-between">
+          <button data-mobile-subj="ALL" type="button" class="mobile-subj-btn flex-1 py-1 rounded-lg bg-cyan-500 text-slate-950">P·C·M</button>
+          <button data-mobile-subj="P" type="button" class="mobile-subj-btn flex-1 py-1 rounded-lg text-sky-300">P</button>
+          <button data-mobile-subj="C" type="button" class="mobile-subj-btn flex-1 py-1 rounded-lg text-emerald-300">C</button>
+          <button data-mobile-subj="M" type="button" class="mobile-subj-btn flex-1 py-1 rounded-lg text-amber-300">M</button>
+        </div>
+
+        <div class="hidden sm:flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
+          <span class="flex items-center gap-1">
+            <span class="w-2 h-2 rounded-full bg-slate-500"></span> Not Started
+          </span>
+          <span class="flex items-center gap-1">
+            <span class="w-2 h-2 rounded-full bg-amber-400"></span> In Progress
+          </span>
+          <span class="flex items-center gap-1">
+            <span class="w-2 h-2 rounded-full bg-violet-400"></span> Revised
+          </span>
+          <span class="flex items-center gap-1">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span> Done
+          </span>
+        </div>
+      </div>
+
+      <!-- Desktop PC Tracker Table (unchanged layout) -->
+      <div class="hidden sm:block rounded-2xl border border-cyan-500/35 bg-[#0b101b] overflow-x-auto shadow-xl shadow-black/40">
+        <table class="tracker-table min-w-[780px]">
+          <thead>
+            <tr class="bg-[#101829] text-slate-200 text-xs uppercase tracking-wider">
+              <th class="w-36 px-3 py-2.5 text-left font-bold text-cyan-300">Week</th>
+              <th class="w-40 px-3 py-2.5 text-left font-bold text-cyan-300">Date</th>
+              <th class="px-3 py-2.5 text-left font-bold text-sky-300">P — Physics</th>
+              <th class="px-3 py-2.5 text-left font-bold text-emerald-300">C — Chemistry</th>
+              <th class="px-3 py-2.5 text-left font-bold text-amber-300">M — Mathematics</th>
+            </tr>
+          </thead>
+          <tbody id="trackerTableBody"></tbody>
+        </table>
+      </div>
+
+      <!-- Mobile No-Horizontal-Scroll Schedule Cards (shows P, C, M cleanly on phone) -->
+      <div id="mobileScheduleFeed" class="sm:hidden flex flex-col gap-3">
+        <!-- Mobile Progress Summary Strip (always visible on phone even when header is collapsed) -->
+        <div class="rounded-2xl border border-cyan-500/25 bg-[#0e1524] p-2.5 flex flex-col gap-2">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="font-bold text-slate-200">Overall Progress</span>
+            <span id="mobileOverallProgressText" class="font-extrabold text-cyan-300">0/77</span>
+          </div>
+          <div class="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
+            <div id="mobileOverallProgressBar" class="h-full bg-cyan-400 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5 pt-0.5">
+            <div class="bg-[#090e18] border border-slate-800/90 rounded-xl px-2 py-1">
+              <div class="flex items-center justify-between text-[10px] mb-1">
+                <span class="font-bold text-sky-300">P</span>
+                <span id="mobilePhysicsProgressText" class="font-bold text-slate-200">0/26</span>
+              </div>
+              <div class="h-1 w-full bg-slate-800 rounded-full overflow-hidden">
+                <div id="mobilePhysicsProgressBar" class="h-full bg-sky-400 rounded-full transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+            <div class="bg-[#090e18] border border-slate-800/90 rounded-xl px-2 py-1">
+              <div class="flex items-center justify-between text-[10px] mb-1">
+                <span class="font-bold text-emerald-300">C</span>
+                <span id="mobileChemistryProgressText" class="font-bold text-slate-200">0/26</span>
+              </div>
+              <div class="h-1 w-full bg-slate-800 rounded-full overflow-hidden">
+                <div id="mobileChemistryProgressBar" class="h-full bg-emerald-400 rounded-full transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+            <div class="bg-[#090e18] border border-slate-800/90 rounded-xl px-2 py-1">
+              <div class="flex items-center justify-between text-[10px] mb-1">
+                <span class="font-bold text-amber-300">M</span>
+                <span id="mobileMathsProgressText" class="font-bold text-slate-200">0/25</span>
+              </div>
+              <div class="h-1 w-full bg-slate-800 rounded-full overflow-hidden">
+                <div id="mobileMathsProgressBar" class="h-full bg-amber-400 rounded-full transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div id="mobileScheduleCards" class="flex flex-col gap-3"></div>
+      </div>
+    </section>
+
+    <!-- Right Sidebar: Syllabus & Unscheduled Chapter Bank -->
+    <aside class="xl:col-span-3 bg-[#0e1524] border border-cyan-500/25 rounded-2xl p-3.5 flex flex-col gap-3 xl:sticky xl:top-28">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-bold text-white flex items-center gap-1.5">
+            <span>Chapter Bank</span>
+            <span id="backlogCountBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+              0
+            </span>
+          </h2>
+          <p class="text-[11px] text-slate-400">Drag chapters into any P, C, or M cell</p>
+        </div>
+      </div>
+
+      <!-- Subject Filter Tabs -->
+      <div class="grid grid-cols-4 gap-1 bg-[#090e18] p-1 rounded-xl border border-slate-800 text-[11px] font-semibold">
+        <button data-bank-filter="ALL" type="button" class="bank-filter-btn py-1 rounded-lg bg-cyan-500 text-slate-950">
+          All
+        </button>
+        <button data-bank-filter="P" type="button" class="bank-filter-btn py-1 rounded-lg text-slate-300 hover:text-white">
+          Phys
+        </button>
+        <button data-bank-filter="C" type="button" class="bank-filter-btn py-1 rounded-lg text-slate-300 hover:text-white">
+          Chem
+        </button>
+        <button data-bank-filter="M" type="button" class="bank-filter-btn py-1 rounded-lg text-slate-300 hover:text-white">
+          Math
+        </button>
+      </div>
+
+      <!-- Class Filter & Search -->
+      <div class="flex items-center gap-1.5">
+        <select
+          id="bankStdFilter"
+          class="bg-[#090e18] border border-slate-800 rounded-xl px-2 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-cyan-400"
+        >
+          <option value="ALL">All Std</option>
+          <option value="11">Std 11</option>
+          <option value="12">Std 12</option>
+        </select>
+
+        <input
+          id="bankSearchInput"
+          type="text"
+          placeholder="Search chapter..."
+          class="flex-1 bg-[#090e18] border border-slate-800 rounded-xl px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-400"
+        />
+      </div>
+
+      <!-- Add Custom Chapter Form -->
+      <form id="newChapterForm" class="flex flex-col gap-2 bg-[#121a2c] border border-slate-800 rounded-xl p-2.5">
+        <input
+          id="newChapterTitle"
+          type="text"
+          placeholder="Add custom chapter..."
+          class="w-full bg-[#090e18] border border-slate-700/80 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-400"
+        />
+        <div class="flex items-center gap-1.5">
+          <select
+            id="newChapterSubject"
+            class="bg-[#090e18] border border-slate-700/80 rounded-lg px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-cyan-400"
+          >
+            <option value="P">Physics (P)</option>
+            <option value="C">Chemistry (C)</option>
+            <option value="M">Maths (M)</option>
+          </select>
+          <select
+            id="newChapterStd"
+            class="bg-[#090e18] border border-slate-700/80 rounded-lg px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-cyan-400"
+          >
+            <option value="12">Std 12</option>
+            <option value="11">Std 11</option>
+          </select>
+          <button
+            type="submit"
+            class="ml-auto px-3 py-1 rounded-lg text-xs font-semibold bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition"
+          >
+            + Add
+          </button>
+        </div>
+      </form>
+
+      <!-- Bank Drop Zone / Chapter List -->
+      <div
+        id="backlogList"
+        class="drop-zone flex flex-col gap-1.5 max-h-[540px] overflow-y-auto pr-0.5 min-h-[140px] rounded-xl"
+      ></div>
+    </aside>
+  </main>
+
+  <!-- Chapter Detail Modal -->
+  <div
+    id="chapterModal"
+    class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+  >
+    <div class="bg-[#111827] border border-cyan-500/30 rounded-2xl max-w-md w-full p-5 flex flex-col gap-4 shadow-2xl">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <span id="modalChapterMeta" class="text-[11px] font-bold uppercase tracking-wider text-cyan-400"></span>
+          <h3 id="modalChapterTitle" class="text-base font-bold text-white mt-0.5"></h3>
+        </div>
+        <button
+          id="closeChapterModalBtn"
+          type="button"
+          class="text-slate-400 hover:text-white text-lg leading-none px-1.5 py-0.5 rounded-lg hover:bg-slate-800"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-400 mb-1">Status</label>
+          <select
+            id="modalChapterStatus"
+            class="w-full bg-[#090e18] border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-cyan-400"
+          >
+            <option value="not-started">Not Started</option>
+            <option value="in-progress">In Progress</option>
+            <option value="revised">Revised</option>
+            <option value="completed">Completed</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-400 mb-1">Priority</label>
+          <select
+            id="modalChapterPriority"
+            class="w-full bg-[#090e18] border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-cyan-400"
+          >
+            <option value="normal">Normal</option>
+            <option value="high">🔥 High Yield</option>
+            <option value="weak">⚠️ Needs Practice</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-[11px] font-semibold text-slate-400 mb-1">PYQs Solved</label>
+        <input
+          id="modalChapterPyq"
+          type="number"
+          min="0"
+          step="5"
+          class="w-full bg-[#090e18] border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-cyan-400"
+        />
+      </div>
+
+      <div>
+        <label class="block text-[11px] font-semibold text-slate-400 mb-1">Key Formulas / Notes</label>
+        <textarea
+          id="modalChapterNotes"
+          rows="3"
+          placeholder="Important formulas, exceptions, or mistakes..."
+          class="w-full bg-[#090e18] border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-400"
+        ></textarea>
+      </div>
+
+      <div class="flex items-center justify-between pt-1">
+        <div class="flex items-center gap-1.5">
+          <button
+            id="moveToBankModalBtn"
+            type="button"
+            class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition"
+          >
+            Move to Bank
+          </button>
+          <button
+            id="deleteChapterModalBtn"
+            type="button"
+            class="px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-400 hover:bg-rose-500/10 transition"
+          >
+            Delete
+          </button>
+        </div>
+        <button
+          id="saveChapterModalBtn"
+          type="button"
+          class="px-4 py-1.5 rounded-xl text-xs font-bold bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition"
+        >
+          Save
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick Add Chapter Modal -->
+  <div
+    id="quickAddModal"
+    class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+  >
+    <div class="bg-[#111827] border border-cyan-500/30 rounded-2xl max-w-sm w-full p-5 flex flex-col gap-3.5 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 id="quickAddTitleHeading" class="text-sm font-bold text-white">Quick Add Chapter</h3>
+        <button
+          id="closeQuickAddBtn"
+          type="button"
+          class="text-slate-400 hover:text-white text-base px-1.5 py-0.5 rounded-lg hover:bg-slate-800"
+        >
+          ✕
+        </button>
+      </div>
+
+      <input
+        id="quickAddTitle"
+        type="text"
+        placeholder="Chapter or topic name..."
+        class="w-full bg-[#090e18] border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-400"
+      />
+
+      <div class="flex items-center justify-between gap-2">
+        <select
+          id="quickAddStd"
+          class="bg-[#090e18] border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-cyan-400"
+        >
+          <option value="12">Std 12</option>
+          <option value="11">Std 11</option>
+        </select>
+
+        <button
+          id="confirmQuickAddBtn"
+          type="button"
+          class="px-4 py-2 rounded-xl text-xs font-bold bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition"
+        >
+          Add to Cell
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Account / Cloud Save Modal -->
+  <div
+    id="accountModal"
+    class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+  >
+    <div class="bg-[#111827] border border-cyan-500/30 rounded-2xl max-w-md w-full p-5 flex flex-col gap-4 shadow-2xl">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-cyan-400">Cloud Account Sync</span>
+          <h3 class="text-base font-bold text-white mt-0.5">Save Progress to Your Account</h3>
+        </div>
+        <button
+          id="closeAccountModalBtn"
+          type="button"
+          class="text-slate-400 hover:text-white text-lg leading-none px-1.5 py-0.5 rounded-lg hover:bg-slate-800"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div class="bg-[#090e18] border border-slate-800 rounded-xl p-3 flex flex-col gap-1 text-xs">
+        <div class="flex items-center justify-between">
+          <span class="text-slate-400">Current Profile:</span>
+          <span id="modalActiveAccountName" class="font-bold text-cyan-300">Guest</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="text-slate-400">Sync Status:</span>
+          <span id="modalSyncStatusText" class="font-semibold text-slate-200">Connecting...</span>
+        </div>
+        <div class="pt-1 border-t border-slate-800/80 mt-1">
+          <span class="block text-[10px] text-slate-400 mb-0.5">Account / Sync ID</span>
+          <div id="modalActiveAccountId" class="font-mono text-[11px] text-slate-300 break-all select-all"></div>
+        </div>
+      </div>
+
+      <form id="accountLoginForm" class="flex flex-col gap-3">
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-400 mb-1">
+            Account Handle / Email or Username
+          </label>
+          <input
+            id="accountHandleInput"
+            type="text"
+            placeholder="e.g. rohan_cet2027 or rohan@example.com"
+            class="w-full bg-[#090e18] border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-400"
+          />
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-400 mb-1">
+            PIN / Passcode (optional, for your account)
+          </label>
+          <input
+            id="accountPinInput"
+            type="password"
+            placeholder="Enter a PIN or leave blank"
+            class="w-full bg-[#090e18] border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-400"
+          />
+        </div>
+
+        <p class="text-[11px] text-slate-400 leading-relaxed">
+          Enter the same handle and PIN on your phone or another device to load and save your chapter progress under that account.
+        </p>
+
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <button
+            id="switchToGuestBtn"
+            type="button"
+            class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition"
+          >
+            Use Guest Session
+          </button>
+          <button
+            type="submit"
+            class="px-4 py-2 rounded-xl text-xs font-bold bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition"
+          >
+            Save &amp; Switch Account
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
+    import { getFirestore, doc, getDoc, setDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+
+    const STORAGE_KEY = 'mht_cet_2027_12w_tracker_v2';
+    const ACCOUNT_PREF_KEY = 'mht_cet_2027_account_profile_v1';
+    const WINDOW_NAME_PREFIX = '__MHT_CET_2027_TRACKER_STATE__:';
+    const START_DATE_ISO = '2026-12-14'; // Monday, Dec 14, 2026
+
+    const DEFAULT_FIREBASE_CONFIG = {
+      apiKey: 'AIzaSyD-mht-cet-2027-shared-demo-key',
+      authDomain: 'mht-cet-2027-tracker.firebaseapp.com',
+      projectId: 'mht-cet-2027-tracker',
+      storageBucket: 'mht-cet-2027-tracker.appspot.com',
+      messagingSenderId: '104829104829',
+      appId: '1:104829104829:web:8f7a6b5c4d3e2f1a0b9c8d'
+    };
+
+    const appId = typeof __app_id !== 'undefined' && __app_id ? __app_id : 'mht-cet-2027-tracker-public';
+    let firebaseApp = null;
+    let auth = null;
+    let db = null;
+    let authUser = null;
+    let cloudUnsubscribe = null;
+    let isApplyingCloudSnapshot = false;
+    let cloudSaveTimer = null;
+
+    let memoryFallbackState = null;
+    let appState = null;
+    let accountProfile = { handle: '', pin: '' };
+    let selectedWeekFilter = 'ALL';
+    let bankFilter = 'ALL';
+    let stdFilter = 'ALL';
+    let bankSearchQuery = '';
+    let mobileSubjectFilter = 'ALL';
+    let draggedPayload = null;
+    let touchDragState = null;
+    let activeModalChapter = null;
+    let quickAddTarget = null;
+
+    function computeAccountDocId(handle, pin) {
+      const cleanHandle = (handle || '').trim().toLowerCase().replace(/[^a-z0-9._@-]/g, '_');
+      const raw = `${cleanHandle}::${(pin || '').trim()}`;
+      let h1 = 2166136261;
+      let h2 = 0x811c9dc5;
+      for (let i = 0; i < raw.length; i++) {
+        const ch = raw.charCodeAt(i);
+        h1 ^= ch;
+        h1 = Math.imul(h1, 16777619);
+        h2 ^= (ch + i * 13);
+        h2 = Math.imul(h2, 0x01000193);
+      }
+      return `acct_${cleanHandle.slice(0, 24) || 'user'}_${(h1 >>> 0).toString(16)}_${(h2 >>> 0).toString(16)}`;
+    }
+
+    function getActiveStorageKey() {
+      if (accountProfile && accountProfile.handle) {
+        return `${STORAGE_KEY}__${computeAccountDocId(accountProfile.handle, accountProfile.pin || '')}`;
+      }
+      return STORAGE_KEY;
+    }
+
+    function getEffectiveSyncId() {
+      if (accountProfile && accountProfile.handle) {
+        return computeAccountDocId(accountProfile.handle, accountProfile.pin || '');
+      }
+      return authUser?.uid || 'guest-session';
+    }
+
+    function updateAccountBadgeUI(statusText = '') {
+      const labelEl = document.getElementById('accountStatusLabel');
+      const dotEl = document.getElementById('accountSyncDot');
+      const modalNameEl = document.getElementById('modalActiveAccountName');
+      const modalIdEl = document.getElementById('modalActiveAccountId');
+      const modalStatusEl = document.getElementById('modalSyncStatusText');
+
+      const displayName = accountProfile?.handle ? accountProfile.handle : 'Guest Account';
+      if (labelEl) labelEl.textContent = displayName;
+      if (modalNameEl) modalNameEl.textContent = displayName;
+      if (modalIdEl) modalIdEl.textContent = getEffectiveSyncId();
+
+      const connected = Boolean(db && authUser);
+      if (dotEl) {
+        dotEl.className = connected
+          ? 'w-2 h-2 rounded-full bg-emerald-400'
+          : 'w-2 h-2 rounded-full bg-amber-400';
+      }
+      if (modalStatusEl) {
+        modalStatusEl.textContent = statusText || (connected ? 'Synced to cloud' : 'Saved locally (offline)');
+      }
+    }
+
+    function loadSavedAccountProfile() {
+      try {
+        const raw = localStorage.getItem(ACCOUNT_PREF_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed.handle === 'string') {
+            accountProfile = {
+              handle: parsed.handle.trim(),
+              pin: typeof parsed.pin === 'string' ? parsed.pin : ''
+            };
+          }
+        }
+      } catch (err) {
+        // Ignore storage restriction
+      }
+    }
+
+    function saveAccountProfileToLocal() {
+      try {
+        if (accountProfile?.handle) {
+          localStorage.setItem(ACCOUNT_PREF_KEY, JSON.stringify({
+            handle: accountProfile.handle,
+            pin: accountProfile.pin || ''
+          }));
+        } else {
+          localStorage.removeItem(ACCOUNT_PREF_KEY);
+        }
+      } catch (err) {
+        // Ignore storage restriction
+      }
+    }
+
+    function getAccountDocRef() {
+      if (!db || !authUser) return null;
+      const docId = getEffectiveSyncId();
+      return doc(db, 'artifacts', appId, 'public', 'data', 'cetTrackerAccounts', docId);
+    }
+
+    function scheduleCloudSave() {
+      if (isApplyingCloudSnapshot || !db || !authUser || !appState) return;
+      clearTimeout(cloudSaveTimer);
+      cloudSaveTimer = setTimeout(async () => {
+        const ref = getAccountDocRef();
+        if (!ref) return;
+        try {
+          await setDoc(ref, {
+            accountHandle: accountProfile?.handle || 'guest',
+            stateJson: JSON.stringify(appState),
+            updatedAt: Date.now()
+          }, { merge: true });
+          updateAccountBadgeUI('Saved to account');
+        } catch (err) {
+          console.warn('Cloud save failed:', err);
+          updateAccountBadgeUI('Saved locally (sync pending)');
+        }
+      }, 250);
+    }
+
+    function subscribeToAccountCloudDoc() {
+      if (cloudUnsubscribe) {
+        try { cloudUnsubscribe(); } catch {}
+        cloudUnsubscribe = null;
+      }
+
+      const ref = getAccountDocRef();
+      if (!ref) {
+        updateAccountBadgeUI('Local browser storage');
+        return;
+      }
+
+      updateAccountBadgeUI('Syncing...');
+
+      getDoc(ref).then((snap) => {
+        if (snap.exists() && snap.data()?.stateJson) {
+          try {
+            const cloudParsed = JSON.parse(snap.data().stateJson);
+            if (cloudParsed && Array.isArray(cloudParsed.weeks) && Array.isArray(cloudParsed.backlog)) {
+              cloudParsed.weeks = cloudParsed.weeks.slice(0, 12);
+              isApplyingCloudSnapshot = true;
+              appState = cloudParsed;
+              writePersistedRaw(JSON.stringify(appState));
+              renderAll();
+              isApplyingCloudSnapshot = false;
+              updateAccountBadgeUI('Loaded from account');
+            }
+          } catch (err) {
+            isApplyingCloudSnapshot = false;
+            console.warn('Failed to parse cloud tracker state:', err);
+          }
+        } else if (appState) {
+          setDoc(ref, {
+            accountHandle: accountProfile?.handle || 'guest',
+            stateJson: JSON.stringify(appState),
+            updatedAt: Date.now()
+          }, { merge: true }).then(() => {
+            updateAccountBadgeUI('Account initialized & synced');
+          }).catch(() => {
+            updateAccountBadgeUI('Saved locally');
+          });
+        }
+      }).catch((err) => {
+        console.warn('Initial cloud read error:', err);
+        updateAccountBadgeUI('Saved locally (offline)');
+      });
+
+      cloudUnsubscribe = onSnapshot(ref, (snap) => {
+        if (!snap.exists() || !snap.data()?.stateJson) return;
+        const incomingSerialized = snap.data().stateJson;
+        if (incomingSerialized === JSON.stringify(appState)) return;
+        try {
+          const parsed = JSON.parse(incomingSerialized);
+          if (parsed && Array.isArray(parsed.weeks) && Array.isArray(parsed.backlog)) {
+            parsed.weeks = parsed.weeks.slice(0, 12);
+            isApplyingCloudSnapshot = true;
+            appState = parsed;
+            writePersistedRaw(incomingSerialized);
+            renderAll();
+            isApplyingCloudSnapshot = false;
+            updateAccountBadgeUI('Synced with account');
+          }
+        } catch (err) {
+          isApplyingCloudSnapshot = false;
+          console.warn('Snapshot parse error:', err);
+        }
+      }, (err) => {
+        console.warn('Snapshot listener error:', err);
+      });
+    }
+
+    async function initFirebaseAndAuth() {
+      try {
+        let firebaseConfig = null;
+        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+          firebaseConfig = typeof __firebase_config === 'string'
+            ? JSON.parse(__firebase_config)
+            : __firebase_config;
+        } else {
+          firebaseConfig = DEFAULT_FIREBASE_CONFIG;
+        }
+
+        firebaseApp = initializeApp(firebaseConfig);
+        auth = getAuth(firebaseApp);
+        db = getFirestore(firebaseApp);
+
+        onAuthStateChanged(auth, (user) => {
+          authUser = user || null;
+          if (authUser) {
+            subscribeToAccountCloudDoc();
+          } else {
+            updateAccountBadgeUI('Local browser storage');
+          }
+        });
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+      } catch (err) {
+        console.warn('Firebase initialization skipped/unavailable:', err);
+        updateAccountBadgeUI('Local browser storage');
+      }
+    }
+
+    function showToast(message) {
+      const container = document.getElementById('toastContainer');
+      if (!container || !message) return;
+
+      const toast = document.createElement('div');
+      toast.className =
+        'toast-enter px-3.5 py-2 rounded-xl bg-[#111827] border border-cyan-500/40 text-xs font-semibold text-cyan-200 shadow-xl';
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(6px)';
+        toast.style.transition = 'opacity 0.2s ease, transform 0.2s ease';
+        setTimeout(() => toast.remove(), 220);
+      }, 2200);
+    }
+
+    const STATUS_CYCLE = ['not-started', 'in-progress', 'revised', 'completed'];
+
+    const STATUS_META = {
+      'not-started': { label: 'Not Started', dotClass: 'bg-slate-500', ringClass: 'border-slate-700/80' },
+      'in-progress': { label: 'In Progress', dotClass: 'bg-amber-400', ringClass: 'border-amber-400/50' },
+      'revised': { label: 'Revised', dotClass: 'bg-violet-400', ringClass: 'border-violet-400/50' },
+      'completed': { label: 'Completed', dotClass: 'bg-emerald-400', ringClass: 'border-emerald-400/50' }
+    };
+
+    const SUBJECT_STYLES = {
+      P: {
+        label: 'Physics',
+        badgeClass: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+        chipBg: 'bg-[#101c2e] hover:border-sky-400/60'
+      },
+      C: {
+        label: 'Chemistry',
+        badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+        chipBg: 'bg-[#0f221d] hover:border-emerald-400/60'
+      },
+      M: {
+        label: 'Maths',
+        badgeClass: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+        chipBg: 'bg-[#231b0e] hover:border-amber-400/60'
+      }
+    };
+
+    const MHT_CET_SYLLABUS = {
+      P: [
+        { num: '11.01', title: 'Vectors', std: 11 },
+        { num: '11.02', title: 'Error Analysis', std: 11 },
+        { num: '11.03', title: 'Motion in a Plane', std: 11 },
+        { num: '11.04', title: 'Laws of Motion', std: 11 },
+        { num: '11.05', title: 'Gravitation', std: 11 },
+        { num: '11.06', title: 'Thermal Properties of Matter', std: 11 },
+        { num: '11.07', title: 'Sound', std: 11 },
+        { num: '11.08', title: 'Optics', std: 11 },
+        { num: '11.09', title: 'Electrostatics', std: 11 },
+        { num: '11.10', title: 'Semiconductors', std: 11 },
+        { num: '12.01', title: 'Rotational Dynamics', std: 12 },
+        { num: '12.02', title: 'Mechanical Properties of Fluids', std: 12 },
+        { num: '12.03', title: 'Kinetic Theory of Gases and Radiation', std: 12 },
+        { num: '12.04', title: 'Thermodynamics', std: 12 },
+        { num: '12.05', title: 'Oscillations', std: 12 },
+        { num: '12.06', title: 'Superposition of Waves', std: 12 },
+        { num: '12.07', title: 'Wave Optics', std: 12 },
+        { num: '12.08', title: 'Electrostatics', std: 12 },
+        { num: '12.09', title: 'Current Electricity', std: 12 },
+        { num: '12.10', title: 'Magnetic Fields due to Electric Current', std: 12 },
+        { num: '12.11', title: 'Magnetic Materials', std: 12 },
+        { num: '12.12', title: 'Electromagnetic Induction', std: 12 },
+        { num: '12.13', title: 'AC Circuits', std: 12 },
+        { num: '12.14', title: 'Dual Nature of Radiation and Matter', std: 12 },
+        { num: '12.15', title: 'Structure of Atoms and Nuclei', std: 12 },
+        { num: '12.16', title: 'Semiconductor Devices', std: 12 }
+      ],
+      C: [
+        { num: '11.01', title: 'Some Basic Concepts of Chemistry', std: 11 },
+        { num: '11.02', title: 'Structure of Atom', std: 11 },
+        { num: '11.03', title: 'Chemical Bonding', std: 11 },
+        { num: '11.04', title: 'Redox Reactions', std: 11 },
+        { num: '11.05', title: 'Elements of Groups 1 and 2', std: 11 },
+        { num: '11.06', title: 'States of Matter (Gaseous and Liquids)', std: 11 },
+        { num: '11.07', title: 'Adsorption and Colloids (Surface Chemistry)', std: 11 },
+        { num: '11.08', title: 'Hydrocarbons', std: 11 },
+        { num: '11.09', title: 'Basic Principles of Organic Chemistry', std: 11 },
+        { num: '11.10', title: 'Chemistry in Everyday Life', std: 11 },
+        { num: '12.01', title: 'Solid State', std: 12 },
+        { num: '12.02', title: 'Solutions', std: 12 },
+        { num: '12.03', title: 'Ionic Equilibria', std: 12 },
+        { num: '12.04', title: 'Chemical Thermodynamics', std: 12 },
+        { num: '12.05', title: 'Electrochemistry', std: 12 },
+        { num: '12.06', title: 'Chemical Kinetics', std: 12 },
+        { num: '12.07', title: 'Elements of Groups 16, 17 and 18', std: 12 },
+        { num: '12.08', title: 'Transition and Inner Transition Elements', std: 12 },
+        { num: '12.09', title: 'Coordination Compounds', std: 12 },
+        { num: '12.10', title: 'Halogen Derivatives', std: 12 },
+        { num: '12.11', title: 'Alcohols, Phenols and Ethers', std: 12 },
+        { num: '12.12', title: 'Aldehydes, Ketones and Carboxylic Acids', std: 12 },
+        { num: '12.13', title: 'Amines', std: 12 },
+        { num: '12.14', title: 'Biomolecules', std: 12 },
+        { num: '12.15', title: 'Introduction to Polymer Chemistry', std: 12 },
+        { num: '12.16', title: 'Green Chemistry and Nanochemistry', std: 12 }
+      ],
+      M: [
+        { num: '11.01', title: 'Trigonometry II', std: 11 },
+        { num: '11.02', title: 'Straight Line', std: 11 },
+        { num: '11.03', title: 'Circle', std: 11 },
+        { num: '11.04', title: 'Probability', std: 11 },
+        { num: '11.05', title: 'Complex Numbers', std: 11 },
+        { num: '11.06', title: 'Permutations and Combinations', std: 11 },
+        { num: '11.07', title: 'Functions', std: 11 },
+        { num: '11.08', title: 'Limits', std: 11 },
+        { num: '11.09', title: 'Continuity', std: 11 },
+        { num: '11.10', title: 'Conic Section', std: 11 },
+        { num: '12.01', title: 'Mathematical Logic', std: 12 },
+        { num: '12.02', title: 'Matrices', std: 12 },
+        { num: '12.03', title: 'Trigonometric Functions', std: 12 },
+        { num: '12.04', title: 'Pair of Straight Lines', std: 12 },
+        { num: '12.05', title: 'Vectors', std: 12 },
+        { num: '12.06', title: 'Line and Plane', std: 12 },
+        { num: '12.07', title: 'Linear Programming Problems', std: 12 },
+        { num: '12.08', title: 'Differentiation', std: 12 },
+        { num: '12.09', title: 'Applications of Derivatives', std: 12 },
+        { num: '12.10', title: 'Indefinite Integration', std: 12 },
+        { num: '12.11', title: 'Definite Integration', std: 12 },
+        { num: '12.12', title: 'Applications of Definite Integration', std: 12 },
+        { num: '12.13', title: 'Differential Equations', std: 12 },
+        { num: '12.14', title: 'Probability Distributions', std: 12 },
+        { num: '12.15', title: 'Binomial Distribution', std: 12 }
+      ]
+    };
+
+    function generateId() {
+      return 'ch_' + Math.random().toString(36).slice(2, 9) + '_' + Date.now().toString(36).slice(-4);
+    }
+
+    function parseLocalDate(isoStr) {
+      const [y, m, d] = isoStr.split('-').map(Number);
+      return new Date(y, (m || 1) - 1, d || 1, 12, 0, 0);
+    }
+
+    function formatShortDate(dateObj) {
+      return dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    }
+
+    function formatWeekdayShort(dateObj) {
+      return dateObj.toLocaleDateString('en-US', { weekday: 'short' });
+    }
+
+    function toIsoDate(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function buildStrictlyTwelveWeeks(startIso = START_DATE_ISO) {
+      const startDate = parseLocalDate(startIso);
+      const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      const weeks = [];
+
+      for (let w = 0; w < 12; w++) {
+        const weekStart = new Date(startDate);
+        weekStart.setDate(startDate.getDate() + w * 7);
+        const weekEnd = new Date(weekStart);
+        weekEnd.setDate(weekStart.getDate() + 6);
+
+        const dates = [];
+        for (let d = 0; d < 7; d++) {
+          const curDate = new Date(weekStart);
+          curDate.setDate(weekStart.getDate() + d);
+          const iso = toIsoDate(curDate);
+          const isSunday = d === 6;
+
+          dates.push({
+            id: `w${w + 1}_d${d + 1}`,
+            isoDate: iso,
+            label: `${dayNames[d]}, ${formatShortDate(curDate)}`,
+            weekday: formatWeekdayShort(curDate),
+            isToday: iso === START_DATE_ISO,
+            isSunday,
+            cells: {
+              P: [],
+              C: [],
+              M: []
+            }
+          });
+        }
+
+        weeks.push({
+          id: `week_${w + 1}`,
+          weekNumber: w + 1,
+          title: `Week ${w + 1}`,
+          rangeLabel: `${formatShortDate(weekStart)} – ${formatShortDate(weekEnd)}`,
+          dates
+        });
+      }
+
+      return weeks;
+    }
+
+    function buildAllSyllabusChapters() {
+      const list = [];
+      for (const subj of ['P', 'C', 'M']) {
+        for (const item of MHT_CET_SYLLABUS[subj]) {
+          list.push({
+            id: generateId(),
+            num: item.num,
+            title: item.title,
+            subject: subj,
+            std: item.std,
+            status: 'not-started',
+            priority: 'normal',
+            pyqCount: 0,
+            notes: ''
+          });
+        }
+      }
+      return list;
+    }
+
+    function populateChaptersIntoTwelveWeeks(weeks, chapterPool) {
+      const twelveWeeks = weeks.slice(0, 12);
+      const pool = [...chapterPool];
+      let placedCount = 0;
+
+      for (const dayFilter of [false, true]) {
+        for (const week of twelveWeeks) {
+          for (const dateRow of week.dates) {
+            if (Boolean(dateRow.isSunday) !== dayFilter) continue;
+            for (const subj of ['P', 'C', 'M']) {
+              if (pool.length === 0) break;
+              const matchIdx = pool.findIndex(ch => ch.subject === subj);
+              const pickIdx = matchIdx !== -1 ? matchIdx : 0;
+              const [ch] = pool.splice(pickIdx, 1);
+              ch.subject = subj;
+              dateRow.cells[subj].push(ch);
+              placedCount++;
+            }
+            if (pool.length === 0) break;
+          }
+          if (pool.length === 0) break;
+        }
+      }
+
+      let wIdx = 0;
+      let dIdx = 0;
+      let sIdx = 0;
+      const subjects = ['P', 'C', 'M'];
+      while (pool.length > 0 && twelveWeeks.length > 0) {
+        const week = twelveWeeks[wIdx % twelveWeeks.length];
+        const dateRow = week.dates[dIdx % week.dates.length];
+        const subj = subjects[sIdx % subjects.length];
+        const ch = pool.shift();
+        ch.subject = subj;
+        dateRow.cells[subj].push(ch);
+        placedCount++;
+
+        sIdx++;
+        if (sIdx % subjects.length === 0) dIdx++;
+        if (dIdx % week.dates.length === 0) wIdx++;
+      }
+
+      return { remaining: pool, placedCount };
+    }
+
+    function getSampleData() {
+      const weeks = buildStrictlyTwelveWeeks(START_DATE_ISO);
+      const syllabusChapters = buildAllSyllabusChapters();
+      const { remaining } = populateChaptersIntoTwelveWeeks(weeks, syllabusChapters);
+
+      return {
+        profile: {
+          name: '',
+          targetScore: '185+',
+          examDate: '2027-04-20'
+        },
+        weeks,
+        backlog: remaining
+      };
+    }
+
+    function readPersistedRaw() {
+      const key = getActiveStorageKey();
+      try {
+        const lsVal = localStorage.getItem(key) || localStorage.getItem(STORAGE_KEY);
+        if (lsVal) return lsVal;
+      } catch (err) {
+        // Ignore restricted storage error
+      }
+
+      try {
+        if (typeof window.name === 'string' && window.name.startsWith(WINDOW_NAME_PREFIX)) {
+          return window.name.slice(WINDOW_NAME_PREFIX.length);
+        }
+      } catch (err) {
+        // Ignore window.name access error
+      }
+
+      return memoryFallbackState;
+    }
+
+    function writePersistedRaw(serialized) {
+      memoryFallbackState = serialized;
+      const key = getActiveStorageKey();
+
+      try {
+        localStorage.setItem(key, serialized);
+        localStorage.setItem(STORAGE_KEY, serialized);
+      } catch (err) {
+        console.warn('localStorage blocked or full:', err);
+      }
+
+      try {
+        window.name = WINDOW_NAME_PREFIX + serialized;
+      } catch (err) {
+        // Ignore window.name restriction
+      }
+    }
+
+    function saveState(toastMsg = '') {
+      try {
+        if (!Array.isArray(appState.weeks) || appState.weeks.length !== 12) {
+          appState.weeks = appState.weeks.slice(0, 12);
+        }
+        writePersistedRaw(JSON.stringify(appState));
+        scheduleCloudSave();
+      } catch (err) {
+        console.warn('Could not serialize/persist state:', err);
+      }
+      if (toastMsg) {
+        showToast(toastMsg);
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = readPersistedRaw();
+        if (!raw) return getSampleData();
+        const parsed = JSON.parse(raw);
+        if (!parsed || !Array.isArray(parsed.weeks) || !Array.isArray(parsed.backlog)) {
+          return getSampleData();
+        }
+        parsed.weeks = parsed.weeks.slice(0, 12);
+
+        if (parsed.backlog.length > 0) {
+          const { remaining } = populateChaptersIntoTwelveWeeks(parsed.weeks, parsed.backlog);
+          parsed.backlog = remaining;
+        }
+
+        writePersistedRaw(JSON.stringify(parsed));
+        return parsed;
+      } catch (err) {
+        console.warn('Storage unavailable or corrupted, using 12-week default:', err);
+        return getSampleData();
+      }
+    }
+
+    function updateCountdown() {
+      const badge = document.getElementById('daysLeftBadge');
+      const examInput = document.getElementById('examDateInput');
+      if (!badge || !examInput) return;
+
+      const examStr = examInput.value || appState.profile.examDate;
+      if (!examStr) {
+        badge.textContent = '--d';
+        return;
+      }
+
+      const today = parseLocalDate(START_DATE_ISO);
+      const exam = parseLocalDate(examStr);
+      const diffDays = Math.round((exam - today) / (1000 * 60 * 60 * 24));
+      badge.textContent = diffDays >= 0 ? `${diffDays}d left` : `${Math.abs(diffDays)}d ago`;
+    }
+
+    function getAllChapters() {
+      const all = [...appState.backlog];
+      for (const week of appState.weeks) {
+        for (const d of week.dates) {
+          for (const subj of ['P', 'C', 'M']) {
+            all.push(...(d.cells[subj] || []));
+          }
+        }
+      }
+      return all;
+    }
+
+    function updateStats() {
+      const all = getAllChapters();
+      const setText = (id, text) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = text;
+      };
+      const setWidth = (id, pct) => {
+        const el = document.getElementById(id);
+        if (el) el.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+      };
+
+      const calcSubject = (subj) => {
+        const items = all.filter(c => c.subject === subj);
+        const done = items.filter(c => c.status === 'completed').length;
+        return { done, total: items.length, pct: items.length ? (done / items.length) * 100 : 0 };
+      };
+
+      const totalCount = all.length;
+      const totalDone = all.filter(c => c.status === 'completed').length;
+      const overallPct = totalCount ? (totalDone / totalCount) * 100 : 0;
+
+      setText('overallProgressText', `${totalDone}/${totalCount}`);
+      setText('mobileOverallMini', `${totalDone}/${totalCount}`);
+      setText('mobileOverallProgressText', `${totalDone}/${totalCount}`);
+      setWidth('overallProgressBar', overallPct);
+      setWidth('mobileOverallProgressBar', overallPct);
+
+      const p = calcSubject('P');
+      setText('physicsProgressText', `${p.done}/${p.total}`);
+      setText('mobilePhysicsProgressText', `${p.done}/${p.total}`);
+      setWidth('physicsProgressBar', p.pct);
+      setWidth('mobilePhysicsProgressBar', p.pct);
+
+      const c = calcSubject('C');
+      setText('chemistryProgressText', `${c.done}/${c.total}`);
+      setText('mobileChemistryProgressText', `${c.done}/${c.total}`);
+      setWidth('chemistryProgressBar', c.pct);
+      setWidth('mobileChemistryProgressBar', c.pct);
+
+      const m = calcSubject('M');
+      setText('mathsProgressText', `${m.done}/${m.total}`);
+      setText('mobileMathsProgressText', `${m.done}/${m.total}`);
+      setWidth('mathsProgressBar', m.pct);
+      setWidth('mobileMathsProgressBar', m.pct);
+
+      setText('backlogCountBadge', String(appState.backlog.length));
+    }
+
+    function renderProfile() {
+      const nameInput = document.getElementById('studentNameInput');
+      const targetInput = document.getElementById('targetScoreInput');
+      const examInput = document.getElementById('examDateInput');
+
+      if (nameInput) nameInput.value = appState.profile?.name || '';
+      if (targetInput) targetInput.value = appState.profile?.targetScore || '';
+      if (examInput) examInput.value = appState.profile?.examDate || '2027-04-20';
+      updateCountdown();
+    }
+
+    function renderWeekFilterBar() {
+      const bar = document.getElementById('weekFilterBar');
+      if (!bar) return;
+      bar.innerHTML = '';
+
+      const makeBtn = (value, label) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const active = selectedWeekFilter === value;
+        btn.className = active
+          ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-cyan-500 text-slate-950 shrink-0 transition'
+          : 'px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-300 hover:bg-slate-800 shrink-0 transition';
+        btn.textContent = label;
+        btn.addEventListener('click', () => {
+          selectedWeekFilter = value;
+          renderWeekFilterBar();
+          renderTable();
+          renderMobileSchedule();
+        });
+        return btn;
+      };
+
+      bar.appendChild(makeBtn('ALL', 'All 12W'));
+      for (let i = 1; i <= 12; i++) {
+        bar.appendChild(makeBtn(`week_${i}`, `W${i}`));
+      }
+    }
+
+    function extractChapterFromSource(payload) {
+      if (!payload) return null;
+      if (payload.source === 'backlog') {
+        const idx = appState.backlog.findIndex(c => c.id === payload.chapterId);
+        if (idx !== -1) return appState.backlog.splice(idx, 1)[0];
+        return null;
+      }
+
+      const week = appState.weeks.find(w => w.id === payload.weekId);
+      const dateRow = week?.dates.find(d => d.id === payload.dateId);
+      const list = dateRow?.cells?.[payload.subject];
+      if (!Array.isArray(list)) return null;
+
+      const idx = list.findIndex(c => c.id === payload.chapterId);
+      if (idx !== -1) return list.splice(idx, 1)[0];
+      return null;
+    }
+
+    function findChapterLocation(chapterId) {
+      const bIdx = appState.backlog.findIndex(c => c.id === chapterId);
+      if (bIdx !== -1) {
+        return { chapter: appState.backlog[bIdx], source: 'backlog' };
+      }
+
+      for (const week of appState.weeks) {
+        for (const dateRow of week.dates) {
+          for (const subj of ['P', 'C', 'M']) {
+            const list = dateRow.cells[subj] || [];
+            const found = list.find(c => c.id === chapterId);
+            if (found) {
+              return {
+                chapter: found,
+                source: 'cell',
+                weekId: week.id,
+                dateId: dateRow.id,
+                subject: subj,
+                dateLabel: dateRow.label
+              };
+            }
+          }
+        }
+      }
+      return null;
+    }
+
+    function cycleChapterStatus(chapterId, event) {
+      if (event) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      const loc = findChapterLocation(chapterId);
+      if (!loc || !loc.chapter) return;
+
+      const curIdx = STATUS_CYCLE.indexOf(loc.chapter.status);
+      const nextStatus = STATUS_CYCLE[(curIdx + 1) % STATUS_CYCLE.length];
+      loc.chapter.status = nextStatus;
+
+      saveState(`${loc.chapter.title}: ${STATUS_META[nextStatus].label}`);
+      renderAll();
+    }
+
+    function applyDropToZone(zoneEl, payload) {
+      if (!zoneEl || !payload) return false;
+
+      if (zoneEl.dataset.dropType === 'backlog') {
+        if (payload.source === 'backlog') return false;
+        const moved = extractChapterFromSource(payload);
+        if (!moved) return false;
+        appState.backlog.unshift(moved);
+        saveState(`Returned "${moved.title}" to Chapter Bank`);
+        renderAll();
+        return true;
+      }
+
+      if (zoneEl.dataset.dropType === 'cell') {
+        const weekId = zoneEl.dataset.weekId;
+        const dateId = zoneEl.dataset.dateId;
+        const subj = zoneEl.dataset.subject;
+        const week = appState.weeks.find(w => w.id === weekId);
+        const dateRow = week?.dates.find(d => d.id === dateId);
+        if (!dateRow || !subj) return false;
+
+        const moved = extractChapterFromSource(payload);
+        if (!moved) return false;
+        moved.subject = subj;
+        dateRow.cells[subj].push(moved);
+        saveState(`Moved "${moved.title}" to ${dateRow.label} (${subj})`);
+        renderAll();
+        return true;
+      }
+
+      return false;
+    }
+
+    function attachTouchDrag(chip, chapter, sourceMeta) {
+      let holdTimer = null;
+      let startX = 0;
+      let startY = 0;
+      let ghostEl = null;
+      let currentHoverZone = null;
+
+      const clearHover = () => {
+        if (currentHoverZone) {
+          currentHoverZone.classList.remove('drag-over');
+          currentHoverZone = null;
+        }
+      };
+
+      const cleanupTouch = (cancelOnly = true) => {
+        if (holdTimer) {
+          clearTimeout(holdTimer);
+          holdTimer = null;
+        }
+        clearHover();
+        chip.classList.remove('dragging');
+        if (ghostEl) {
+          ghostEl.remove();
+          ghostEl = null;
+        }
+        if (cancelOnly && touchDragState && touchDragState.chip === chip) {
+          touchDragState = null;
+          draggedPayload = null;
+        }
+      };
+
+      chip.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) return;
+        const touch = e.touches[0];
+        startX = touch.clientX;
+        startY = touch.clientY;
+
+        holdTimer = setTimeout(() => {
+          draggedPayload = { chapterId: chapter.id, ...sourceMeta };
+          touchDragState = { chip, payload: draggedPayload, active: true };
+          chip.classList.add('dragging');
+
+          ghostEl = chip.cloneNode(true);
+          ghostEl.id = 'touchDragGhost';
+          ghostEl.style.left = `${touch.clientX}px`;
+          ghostEl.style.top = `${touch.clientY}px`;
+          document.body.appendChild(ghostEl);
+
+          if (navigator.vibrate) {
+            try { navigator.vibrate(18); } catch {}
+          }
+        }, 260);
+      }, { passive: true });
+
+      chip.addEventListener('touchmove', (e) => {
+        if (e.touches.length !== 1) return;
+        const touch = e.touches[0];
+        const dx = Math.abs(touch.clientX - startX);
+        const dy = Math.abs(touch.clientY - startY);
+
+        if (!touchDragState?.active) {
+          if (dx > 10 || dy > 10) {
+            if (holdTimer) {
+              clearTimeout(holdTimer);
+              holdTimer = null;
+            }
+          }
+          return;
+        }
+
+        e.preventDefault();
+        if (ghostEl) {
+          ghostEl.style.left = `${touch.clientX}px`;
+          ghostEl.style.top = `${touch.clientY}px`;
+        }
+
+        const targetBelow = document.elementFromPoint(touch.clientX, touch.clientY);
+        const zoneBelow = targetBelow?.closest?.('.drop-zone') || null;
+        if (zoneBelow !== currentHoverZone) {
+          clearHover();
+          if (zoneBelow) {
+            zoneBelow.classList.add('drag-over');
+            currentHoverZone = zoneBelow;
+          }
+        }
+      }, { passive: false });
+
+      chip.addEventListener('touchend', (e) => {
+        if (!touchDragState?.active) {
+          cleanupTouch(true);
+          return;
+        }
+
+        const touch = e.changedTouches?.[0];
+        const dropTarget = touch
+          ? document.elementFromPoint(touch.clientX, touch.clientY)?.closest?.('.drop-zone') || currentHoverZone
+          : currentHoverZone;
+
+        const payloadToMove = touchDragState.payload;
+        cleanupTouch(false);
+        touchDragState = null;
+        draggedPayload = null;
+
+        if (dropTarget && payloadToMove) {
+          applyDropToZone(dropTarget, payloadToMove);
+        }
+      });
+
+      chip.addEventListener('touchcancel', () => {
+        cleanupTouch(true);
+      });
+    }
+
+    function createChapterChip(chapter, sourceMeta) {
+      const chip = document.createElement('div');
+      const subjStyle = SUBJECT_STYLES[chapter.subject] || SUBJECT_STYLES.P;
+      const statusMeta = STATUS_META[chapter.status] || STATUS_META['not-started'];
+
+      chip.className = `chapter-chip group rounded-xl border px-2.5 py-2 sm:py-1.5 text-xs ${subjStyle.chipBg} ${statusMeta.ringClass} flex items-start justify-between gap-2 select-none`;
+      chip.draggable = true;
+
+      chip.addEventListener('dragstart', (e) => {
+        draggedPayload = {
+          chapterId: chapter.id,
+          ...sourceMeta
+        };
+        chip.classList.add('dragging');
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', chapter.id);
+        }
+      });
+
+      chip.addEventListener('dragend', () => {
+        chip.classList.remove('dragging');
+        draggedPayload = null;
+        document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+      });
+
+      attachTouchDrag(chip, chapter, sourceMeta);
+
+      chip.addEventListener('click', () => {
+        openChapterModal(chapter.id);
+      });
+
+      const left = document.createElement('div');
+      left.className = 'flex items-start gap-2 min-w-0 flex-1';
+
+      const dotBtn = document.createElement('button');
+      dotBtn.type = 'button';
+      dotBtn.title = `Status: ${statusMeta.label} (click to cycle)`;
+      dotBtn.className = `mt-0.5 w-4 h-4 sm:w-3.5 sm:h-3.5 rounded-full shrink-0 ${statusMeta.dotClass} ring-2 ring-white/15 hover:scale-125 transition cursor-pointer`;
+      dotBtn.addEventListener('mousedown', (ev) => ev.stopPropagation());
+      dotBtn.addEventListener('touchstart', (ev) => ev.stopPropagation(), { passive: true });
+      dotBtn.addEventListener('click', (ev) => cycleChapterStatus(chapter.id, ev));
+
+      const textWrap = document.createElement('div');
+      textWrap.className = 'min-w-0 flex-1';
+
+      const topLine = document.createElement('div');
+      topLine.className = 'flex items-center gap-1.5 flex-wrap';
+
+      const stdBadge = document.createElement('span');
+      stdBadge.className = `text-[10px] font-bold px-1.5 py-0.2 rounded border ${subjStyle.badgeClass}`;
+      stdBadge.textContent = `${chapter.subject} • ${chapter.std}`;
+      topLine.appendChild(stdBadge);
+
+      if (chapter.priority === 'high') {
+        const pBadge = document.createElement('span');
+        pBadge.className = 'text-[10px]';
+        pBadge.textContent = '🔥';
+        topLine.appendChild(pBadge);
+      } else if (chapter.priority === 'weak') {
+        const pBadge = document.createElement('span');
+        pBadge.className = 'text-[10px]';
+        pBadge.textContent = '⚠️';
+        topLine.appendChild(pBadge);
+      }
+
+      if (Number(chapter.pyqCount) > 0) {
+        const pyqBadge = document.createElement('span');
+        pyqBadge.className = 'text-[10px] font-semibold text-cyan-300/90';
+        pyqBadge.textContent = `${chapter.pyqCount} PYQs`;
+        topLine.appendChild(pyqBadge);
+      }
+
+      const titleEl = document.createElement('div');
+      const isDone = chapter.status === 'completed';
+      titleEl.className = `font-medium leading-tight sm:leading-snug mt-0.5 text-[11px] sm:text-xs ${
+        isDone ? 'line-through text-slate-400' : 'text-slate-100'
+      }`;
+      titleEl.style.wordBreak = 'normal';
+      titleEl.style.overflowWrap = 'break-word';
+      titleEl.style.hyphens = 'none';
+      titleEl.textContent = chapter.title;
+
+      textWrap.appendChild(topLine);
+      textWrap.appendChild(titleEl);
+      left.appendChild(dotBtn);
+      left.appendChild(textWrap);
+
+      chip.appendChild(left);
+      return chip;
+    }
+
+    function attachDropZoneHandlers(el, onDropCallback) {
+      el.classList.add('drop-zone');
+
+      el.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+        el.classList.add('drag-over');
+      });
+
+      el.addEventListener('dragleave', (e) => {
+        if (!el.contains(e.relatedTarget)) {
+          el.classList.remove('drag-over');
+        }
+      });
+
+      el.addEventListener('drop', (e) => {
+        e.preventDefault();
+        el.classList.remove('drag-over');
+        if (!draggedPayload) return;
+        onDropCallback(draggedPayload);
+        draggedPayload = null;
+      });
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('trackerTableBody');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+
+      const twelveWeeks = appState.weeks.slice(0, 12);
+      const visibleWeeks =
+        selectedWeekFilter === 'ALL'
+          ? twelveWeeks
+          : twelveWeeks.filter(w => w.id === selectedWeekFilter);
+
+      if (visibleWeeks.length === 0) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td colspan="5" class="p-10 text-center text-slate-400 text-sm">
+            No weeks found.
+          </td>
+        `;
+        tbody.appendChild(tr);
+        return;
+      }
+
+      for (const week of visibleWeeks) {
+        const rowCount = week.dates.length;
+
+        week.dates.forEach((dateRow, idx) => {
+          const tr = document.createElement('tr');
+          tr.className = dateRow.isSunday
+            ? 'bg-indigo-950/20 hover:bg-indigo-950/30 transition-colors'
+            : 'hover:bg-slate-900/40 transition-colors';
+
+          if (idx === 0) {
+            const weekTd = document.createElement('td');
+            weekTd.rowSpan = rowCount;
+            weekTd.className = 'px-3 py-3 bg-[#0d1526]/90 border-r border-cyan-500/30 align-top';
+
+            const weekTitleInput = document.createElement('input');
+            weekTitleInput.type = 'text';
+            weekTitleInput.value = week.title;
+            weekTitleInput.className = 'w-full bg-transparent font-extrabold text-sm text-cyan-300 focus:outline-none focus:bg-slate-900 rounded px-1 -mx-1';
+            weekTitleInput.addEventListener('change', (e) => {
+              week.title = e.target.value.trim() || `Week ${week.weekNumber}`;
+              saveState('Updated week label');
+            });
+
+            const rangeBadge = document.createElement('div');
+            rangeBadge.className = 'text-[11px] font-medium text-slate-400 mt-1';
+            rangeBadge.textContent = week.rangeLabel;
+
+            let weekChapterCount = 0;
+            for (const d of week.dates) {
+              weekChapterCount += (d.cells.P?.length || 0) + (d.cells.C?.length || 0) + (d.cells.M?.length || 0);
+            }
+
+            const countPill = document.createElement('div');
+            countPill.className = 'inline-block mt-2 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-800/90 text-slate-300 border border-slate-700';
+            countPill.textContent = `${weekChapterCount} scheduled`;
+
+            weekTd.appendChild(weekTitleInput);
+            weekTd.appendChild(rangeBadge);
+            weekTd.appendChild(countPill);
+            tr.appendChild(weekTd);
+          }
+
+          const dateTd = document.createElement('td');
+          dateTd.className = 'px-3 py-2.5 text-xs';
+
+          const dateTop = document.createElement('div');
+          dateTop.className = 'flex items-center gap-1.5 flex-wrap';
+
+          const dateLabelSpan = document.createElement('span');
+          dateLabelSpan.className = dateRow.isToday
+            ? 'font-bold text-cyan-300'
+            : dateRow.isSunday
+              ? 'font-bold text-indigo-300'
+              : 'font-semibold text-slate-200';
+          dateLabelSpan.textContent = dateRow.label;
+          dateTop.appendChild(dateLabelSpan);
+
+          if (dateRow.isToday) {
+            const todayTag = document.createElement('span');
+            todayTag.className = 'text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-cyan-400 text-slate-950';
+            todayTag.textContent = 'TODAY';
+            dateTop.appendChild(todayTag);
+          }
+
+          dateTd.appendChild(dateTop);
+
+          if (dateRow.isSunday) {
+            const sunNote = document.createElement('div');
+            sunNote.className = 'text-[10px] font-medium text-indigo-300/80 mt-0.5';
+            sunNote.textContent = 'Mock / Revision Day';
+            dateTd.appendChild(sunNote);
+          }
+
+          tr.appendChild(dateTd);
+
+          for (const subj of ['P', 'C', 'M']) {
+            const cellTd = document.createElement('td');
+            cellTd.className = 'p-2 min-w-[200px] sm:min-w-[180px]';
+
+            const stack = document.createElement('div');
+            stack.className = 'flex flex-col gap-1.5 min-h-[52px] sm:min-h-[44px] rounded-xl p-1 transition';
+            stack.dataset.dropType = 'cell';
+            stack.dataset.weekId = week.id;
+            stack.dataset.dateId = dateRow.id;
+            stack.dataset.subject = subj;
+
+            const chaptersInCell = dateRow.cells[subj] || [];
+            for (const ch of chaptersInCell) {
+              stack.appendChild(
+                createChapterChip(ch, {
+                  source: 'cell',
+                  weekId: week.id,
+                  dateId: dateRow.id,
+                  subject: subj
+                })
+              );
+            }
+
+            const quickBtn = document.createElement('button');
+            quickBtn.type = 'button';
+            quickBtn.className = 'w-full py-1 sm:py-0.5 rounded-lg text-[11px] sm:text-[10px] text-slate-400 sm:text-slate-500 hover:text-cyan-300 hover:bg-cyan-500/10 transition text-center';
+            quickBtn.textContent = `+ ${subj}`;
+            quickBtn.addEventListener('click', () => openQuickAddModal(week.id, dateRow.id, dateRow.label, subj));
+            stack.appendChild(quickBtn);
+
+            attachDropZoneHandlers(stack, (payload) => {
+              applyDropToZone(stack, payload);
+            });
+
+            cellTd.appendChild(stack);
+            tr.appendChild(cellTd);
+          }
+
+          tbody.appendChild(tr);
+        });
+      }
+    }
+
+    function renderBacklog() {
+      const listEl = document.getElementById('backlogList');
+      if (!listEl) return;
+      listEl.innerHTML = '';
+      listEl.dataset.dropType = 'backlog';
+
+      const query = bankSearchQuery.trim().toLowerCase();
+      const filtered = appState.backlog.filter(ch => {
+        if (bankFilter !== 'ALL' && ch.subject !== bankFilter) return false;
+        if (stdFilter !== 'ALL' && String(ch.std) !== stdFilter) return false;
+        if (query && !ch.title.toLowerCase().includes(query) && !String(ch.num).toLowerCase().includes(query)) {
+          return false;
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'text-center text-xs text-slate-400 py-8 px-3 border border-dashed border-slate-800 rounded-xl';
+        empty.textContent =
+          appState.backlog.length === 0
+            ? 'All chapters scheduled! Drop a chapter chip here to return it to the bank.'
+            : 'No matching chapters found.';
+        listEl.appendChild(empty);
+      } else {
+        for (const ch of filtered) {
+          listEl.appendChild(createChapterChip(ch, { source: 'backlog' }));
+        }
+      }
+
+      attachDropZoneHandlers(listEl, (payload) => {
+        applyDropToZone(listEl, payload);
+      });
+    }
+
+    function renderAll() {
+      renderProfile();
+      renderWeekFilterBar();
+      renderTable();
+      renderMobileSchedule();
+      renderBacklog();
+      updateStats();
+    }
+
+    function renderMobileSchedule() {
+      const container = document.getElementById('mobileScheduleCards');
+      if (!container) return;
+      container.innerHTML = '';
+
+      const twelveWeeks = appState.weeks.slice(0, 12);
+      const visibleWeeks =
+        selectedWeekFilter === 'ALL'
+          ? twelveWeeks
+          : twelveWeeks.filter(w => w.id === selectedWeekFilter);
+
+      const subjectsToShow = mobileSubjectFilter === 'ALL' ? ['P', 'C', 'M'] : [mobileSubjectFilter];
+
+      for (const week of visibleWeeks) {
+        const weekCard = document.createElement('div');
+        weekCard.className = 'rounded-2xl border border-cyan-500/30 bg-[#0b101b] overflow-hidden';
+
+        const weekHeader = document.createElement('div');
+        weekHeader.className = 'px-3 py-2 bg-[#101829] border-b border-cyan-500/20 flex items-center justify-between';
+        weekHeader.innerHTML = `
+          <div>
+            <span class="text-xs font-extrabold text-cyan-300">${week.title}</span>
+            <span class="text-[11px] text-slate-400 ml-1.5">${week.rangeLabel}</span>
+          </div>
+          <span class="text-[10px] font-semibold text-slate-400">7 days</span>
+        `;
+        weekCard.appendChild(weekHeader);
+
+        const daysWrap = document.createElement('div');
+        daysWrap.className = 'divide-y divide-slate-800/80';
+
+        for (const dateRow of week.dates) {
+          const dayBlock = document.createElement('div');
+          dayBlock.className = dateRow.isSunday ? 'p-2.5 bg-indigo-950/20' : 'p-2.5';
+
+          const dayTop = document.createElement('div');
+          dayTop.className = 'flex items-center justify-between gap-2 mb-2';
+
+          const dayLeft = document.createElement('div');
+          dayLeft.className = 'flex items-center gap-1.5 flex-wrap';
+
+          const lbl = document.createElement('span');
+          lbl.className = dateRow.isToday
+            ? 'text-xs font-bold text-cyan-300'
+            : dateRow.isSunday
+              ? 'text-xs font-bold text-indigo-300'
+              : 'text-xs font-bold text-slate-200';
+          lbl.textContent = dateRow.label;
+          dayLeft.appendChild(lbl);
+
+          if (dateRow.isToday) {
+            const tBadge = document.createElement('span');
+            tBadge.className = 'text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-cyan-400 text-slate-950';
+            tBadge.textContent = 'TODAY';
+            dayLeft.appendChild(tBadge);
+          }
+
+          if (dateRow.isSunday) {
+            const sBadge = document.createElement('span');
+            sBadge.className = 'text-[10px] text-indigo-300/80';
+            sBadge.textContent = '• Mock/Rev';
+            dayLeft.appendChild(sBadge);
+          }
+
+          dayTop.appendChild(dayLeft);
+          dayBlock.appendChild(dayTop);
+
+          const colsGrid = document.createElement('div');
+          colsGrid.className = subjectsToShow.length === 3
+            ? 'grid grid-cols-3 gap-1.5'
+            : 'grid grid-cols-1 gap-1.5';
+
+          const colHeaderColors = {
+            P: 'text-sky-300 border-sky-500/25 bg-sky-500/5',
+            C: 'text-emerald-300 border-emerald-500/25 bg-emerald-500/5',
+            M: 'text-amber-300 border-amber-500/25 bg-amber-500/5'
+          };
+
+          for (const subj of subjectsToShow) {
+            const colBox = document.createElement('div');
+            colBox.className = `drop-zone rounded-xl border ${colHeaderColors[subj]} p-1.5 flex flex-col gap-1 min-h-[48px] min-w-0`;
+            colBox.dataset.dropType = 'cell';
+            colBox.dataset.weekId = week.id;
+            colBox.dataset.dateId = dateRow.id;
+            colBox.dataset.subject = subj;
+
+            const colTitle = document.createElement('div');
+            colTitle.className = 'flex items-center justify-between text-[10px] font-extrabold px-0.5';
+            colTitle.innerHTML = `
+              <span>${subj}</span>
+              <span class="opacity-75">${(dateRow.cells[subj] || []).length}</span>
+            `;
+            colBox.appendChild(colTitle);
+
+            for (const ch of (dateRow.cells[subj] || [])) {
+              colBox.appendChild(
+                createChapterChip(ch, {
+                  source: 'cell',
+                  weekId: week.id,
+                  dateId: dateRow.id,
+                  subject: subj
+                })
+              );
+            }
+
+            const addBtn = document.createElement('button');
+            addBtn.type = 'button';
+            addBtn.className = 'mt-auto w-full py-1 rounded-lg text-[10px] font-semibold text-slate-300 hover:text-white bg-white/5 transition';
+            addBtn.textContent = `+ ${subj}`;
+            addBtn.addEventListener('click', () => openQuickAddModal(week.id, dateRow.id, dateRow.label, subj));
+            colBox.appendChild(addBtn);
+
+            attachDropZoneHandlers(colBox, (payload) => {
+              applyDropToZone(colBox, payload);
+            });
+
+            colsGrid.appendChild(colBox);
+          }
+
+          dayBlock.appendChild(colsGrid);
+          daysWrap.appendChild(dayBlock);
+        }
+
+        weekCard.appendChild(daysWrap);
+        container.appendChild(weekCard);
+      }
+    }
+
+    function openChapterModal(chapterId) {
+      const loc = findChapterLocation(chapterId);
+      if (!loc) return;
+      activeModalChapter = loc;
+
+      const modal = document.getElementById('chapterModal');
+      const { chapter } = loc;
+
+      document.getElementById('modalChapterMeta').textContent =
+        `${SUBJECT_STYLES[chapter.subject]?.label || chapter.subject} • Std ${chapter.std}${loc.dateLabel ? ` • ${loc.dateLabel}` : ' • Chapter Bank'}`;
+      document.getElementById('modalChapterTitle').textContent = chapter.title;
+      document.getElementById('modalChapterStatus').value = chapter.status || 'not-started';
+      document.getElementById('modalChapterPriority').value = chapter.priority || 'normal';
+      document.getElementById('modalChapterPyq').value = Number(chapter.pyqCount || 0);
+      document.getElementById('modalChapterNotes').value = chapter.notes || '';
+
+      modal?.classList.remove('hidden');
+    }
+
+    function openQuickAddModal(weekId, dateId, dateLabel, subject) {
+      quickAddTarget = { weekId, dateId, dateLabel, subject };
+      const heading = document.getElementById('quickAddTitleHeading');
+      const input = document.getElementById('quickAddTitle');
+      if (heading) heading.textContent = `Add to ${dateLabel} • ${SUBJECT_STYLES[subject]?.label || subject}`;
+      if (input) {
+        input.value = '';
+        setTimeout(() => input.focus(), 30);
+      }
+      document.getElementById('quickAddModal')?.classList.remove('hidden');
+    }
+
+    function bindEventListeners() {
+      document.body.classList.add('mobile-header-collapsed');
+      document.getElementById('mobileHeaderToggleBtn')?.addEventListener('click', (e) => {
+        const collapsed = document.body.classList.toggle('mobile-header-collapsed');
+        e.currentTarget.textContent = collapsed ? 'Show Bar' : 'Hide Bar';
+      });
+
+      document.querySelectorAll('.mobile-subj-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          mobileSubjectFilter = btn.getAttribute('data-mobile-subj') || 'ALL';
+          document.querySelectorAll('.mobile-subj-btn').forEach(b => {
+            const active = b.getAttribute('data-mobile-subj') === mobileSubjectFilter;
+            const subj = b.getAttribute('data-mobile-subj');
+            const colorClass =
+              subj === 'P' ? 'text-sky-300' :
+              subj === 'C' ? 'text-emerald-300' :
+              subj === 'M' ? 'text-amber-300' : 'text-slate-300';
+            b.className = active
+              ? 'mobile-subj-btn flex-1 py-1 rounded-lg bg-cyan-500 text-slate-950'
+              : `mobile-subj-btn flex-1 py-1 rounded-lg ${colorClass}`;
+          });
+          renderMobileSchedule();
+        });
+      });
+
+      document.getElementById('dropChaptersBtn')?.addEventListener('click', () => {
+        if (appState.backlog.length === 0) {
+          showToast('No chapters in bank to drop');
+          return;
+        }
+
+        let droppedCount = 0;
+        const twelveWeeks = appState.weeks.slice(0, 12);
+
+        for (const week of twelveWeeks) {
+          for (const dateRow of week.dates) {
+            if (dateRow.isSunday) continue;
+            for (const subj of ['P', 'C', 'M']) {
+              if (appState.backlog.length === 0) break;
+              const matchIdx = appState.backlog.findIndex(c => c.subject === subj);
+              const pickIdx = matchIdx !== -1 ? matchIdx : 0;
+              const [ch] = appState.backlog.splice(pickIdx, 1);
+              ch.subject = subj;
+              dateRow.cells[subj].push(ch);
+              droppedCount++;
+            }
+            if (appState.backlog.length === 0) break;
+          }
+          if (appState.backlog.length === 0) break;
+        }
+
+        saveState(`Dropped ${droppedCount} chapters across 12 weeks`);
+        renderAll();
+      });
+
+      document.getElementById('clearScheduleBtn')?.addEventListener('click', () => {
+        let returnedCount = 0;
+        for (const week of appState.weeks.slice(0, 12)) {
+          for (const dateRow of week.dates) {
+            for (const subj of ['P', 'C', 'M']) {
+              while (dateRow.cells[subj].length > 0) {
+                appState.backlog.push(dateRow.cells[subj].shift());
+                returnedCount++;
+              }
+            }
+          }
+        }
+        if (returnedCount === 0) {
+          showToast('Schedule is already empty');
+          return;
+        }
+        saveState(`Returned ${returnedCount} chapters to bank`);
+        renderAll();
+      });
+
+      document.getElementById('compactToggleBtn')?.addEventListener('click', () => {
+        document.body.classList.toggle('compact-mode');
+        const compact = document.body.classList.contains('compact-mode');
+        showToast(compact ? 'Compact view enabled' : 'Standard view enabled');
+      });
+
+      document.getElementById('studentNameInput')?.addEventListener('change', (e) => {
+        appState.profile.name = e.target.value.trim();
+        saveState('Saved aspirant name');
+      });
+
+      document.getElementById('targetScoreInput')?.addEventListener('change', (e) => {
+        appState.profile.targetScore = e.target.value.trim();
+        saveState('Saved target score');
+      });
+
+      document.getElementById('examDateInput')?.addEventListener('change', (e) => {
+        appState.profile.examDate = e.target.value;
+        updateCountdown();
+        saveState('Saved exam date');
+      });
+
+      document.querySelectorAll('.bank-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          bankFilter = btn.getAttribute('data-bank-filter') || 'ALL';
+          document.querySelectorAll('.bank-filter-btn').forEach(b => {
+            const isSel = b.getAttribute('data-bank-filter') === bankFilter;
+            b.className = isSel
+              ? 'bank-filter-btn py-1 rounded-lg bg-cyan-500 text-slate-950'
+              : 'bank-filter-btn py-1 rounded-lg text-slate-300 hover:text-white';
+          });
+          renderBacklog();
+        });
+      });
+
+      document.getElementById('bankStdFilter')?.addEventListener('change', (e) => {
+        stdFilter = e.target.value;
+        renderBacklog();
+      });
+
+      document.getElementById('bankSearchInput')?.addEventListener('input', (e) => {
+        bankSearchQuery = e.target.value;
+        renderBacklog();
+      });
+
+      document.getElementById('newChapterForm')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const titleInput = document.getElementById('newChapterTitle');
+        const subjSelect = document.getElementById('newChapterSubject');
+        const stdSelect = document.getElementById('newChapterStd');
+        const title = titleInput?.value.trim();
+        if (!title) return;
+
+        appState.backlog.unshift({
+          id: generateId(),
+          num: '',
+          title,
+          subject: subjSelect?.value || 'P',
+          std: parseInt(stdSelect?.value, 10) || 12,
+          status: 'not-started',
+          priority: 'normal',
+          pyqCount: 0,
+          notes: ''
+        });
+
+        if (titleInput) titleInput.value = '';
+        saveState(`Added "${title}"`);
+        renderAll();
+      });
+
+      const chapterModal = document.getElementById('chapterModal');
+      document.getElementById('closeChapterModalBtn')?.addEventListener('click', () => {
+        chapterModal?.classList.add('hidden');
+        activeModalChapter = null;
+      });
+
+      document.getElementById('saveChapterModalBtn')?.addEventListener('click', () => {
+        if (!activeModalChapter) return;
+        const { chapter } = activeModalChapter;
+        chapter.status = document.getElementById('modalChapterStatus')?.value || 'not-started';
+        chapter.priority = document.getElementById('modalChapterPriority')?.value || 'normal';
+        chapter.pyqCount = Math.max(0, parseInt(document.getElementById('modalChapterPyq')?.value, 10) || 0);
+        chapter.notes = document.getElementById('modalChapterNotes')?.value.trim() || '';
+
+        chapterModal?.classList.add('hidden');
+        activeModalChapter = null;
+        saveState('Saved chapter details');
+        renderAll();
+      });
+
+      document.getElementById('moveToBankModalBtn')?.addEventListener('click', () => {
+        if (!activeModalChapter) return;
+        const { chapter } = activeModalChapter;
+        if (activeModalChapter.source !== 'backlog') {
+          const extracted = extractChapterFromSource({
+            chapterId: chapter.id,
+            source: activeModalChapter.source,
+            weekId: activeModalChapter.weekId,
+            dateId: activeModalChapter.dateId,
+            subject: activeModalChapter.subject
+          });
+          if (extracted) appState.backlog.unshift(extracted);
+        }
+        chapterModal?.classList.add('hidden');
+        activeModalChapter = null;
+        saveState('Moved chapter to bank');
+        renderAll();
+      });
+
+      document.getElementById('deleteChapterModalBtn')?.addEventListener('click', () => {
+        if (!activeModalChapter) return;
+        const { chapter } = activeModalChapter;
+        extractChapterFromSource({
+          chapterId: chapter.id,
+          source: activeModalChapter.source,
+          weekId: activeModalChapter.weekId,
+          dateId: activeModalChapter.dateId,
+          subject: activeModalChapter.subject
+        });
+        chapterModal?.classList.add('hidden');
+        activeModalChapter = null;
+        saveState('Deleted chapter');
+        renderAll();
+      });
+
+      const quickAddModal = document.getElementById('quickAddModal');
+      document.getElementById('closeQuickAddBtn')?.addEventListener('click', () => {
+        quickAddModal?.classList.add('hidden');
+        quickAddTarget = null;
+      });
+
+      document.getElementById('confirmQuickAddBtn')?.addEventListener('click', () => {
+        if (!quickAddTarget) return;
+        const title = document.getElementById('quickAddTitle')?.value.trim();
+        const std = parseInt(document.getElementById('quickAddStd')?.value, 10) || 12;
+        if (!title) return;
+
+        const week = appState.weeks.find(w => w.id === quickAddTarget.weekId);
+        const dateRow = week?.dates.find(d => d.id === quickAddTarget.dateId);
+        if (dateRow) {
+          dateRow.cells[quickAddTarget.subject].push({
+            id: generateId(),
+            num: '',
+            title,
+            subject: quickAddTarget.subject,
+            std,
+            status: 'not-started',
+            priority: 'normal',
+            pyqCount: 0,
+            notes: ''
+          });
+          saveState(`Added "${title}" to ${dateRow.label}`);
+          renderAll();
+        }
+
+        quickAddModal?.classList.add('hidden');
+        quickAddTarget = null;
+      });
+
+      const accountModal = document.getElementById('accountModal');
+      document.getElementById('openAccountModalBtn')?.addEventListener('click', () => {
+        const handleInput = document.getElementById('accountHandleInput');
+        const pinInput = document.getElementById('accountPinInput');
+        if (handleInput) handleInput.value = accountProfile?.handle || '';
+        if (pinInput) pinInput.value = accountProfile?.pin || '';
+        updateAccountBadgeUI();
+        accountModal?.classList.remove('hidden');
+      });
+
+      document.getElementById('closeAccountModalBtn')?.addEventListener('click', () => {
+        accountModal?.classList.add('hidden');
+      });
+
+      document.getElementById('accountLoginForm')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const handleVal = (document.getElementById('accountHandleInput')?.value || '').trim();
+        const pinVal = document.getElementById('accountPinInput')?.value || '';
+        if (!handleVal) {
+          showToast('Enter an account name or email first');
+          return;
+        }
+        accountProfile = { handle: handleVal, pin: pinVal };
+        saveAccountProfileToLocal();
+        appState = loadState();
+        if (!appState.profile.name) {
+          appState.profile.name = handleVal.split('@')[0];
+        }
+        saveState(`Signed in as ${handleVal}`);
+        renderAll();
+        subscribeToAccountCloudDoc();
+        accountModal?.classList.add('hidden');
+      });
+
+      document.getElementById('switchToGuestBtn')?.addEventListener('click', () => {
+        accountProfile = { handle: '', pin: '' };
+        saveAccountProfileToLocal();
+        appState = loadState();
+        saveState('Switched to Guest session');
+        renderAll();
+        subscribeToAccountCloudDoc();
+        accountModal?.classList.add('hidden');
+      });
+    }
+
+    function initApp() {
+      loadSavedAccountProfile();
+      appState = loadState();
+      bindEventListeners();
+      renderAll();
+      updateAccountBadgeUI();
+      initFirebaseAndAuth();
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initApp);
+    } else {
+      initApp();
+    }
+  </script>
+</body>
+</html>
